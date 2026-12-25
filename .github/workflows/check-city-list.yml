@@ -1,0 +1,36 @@
+name: Check city list
+
+on:
+  schedule:
+    - cron: '30 2 * * 1'   # Mondays, 08:00 India time
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report, change nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: city-list
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check and repair links
+        run: python tools/check_city_list.py ${{ inputs.dry_run && '--dry-run' || '' }} | tee "$GITHUB_STEP_SUMMARY"
+      - name: Save the result
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add agencies.json city_list_report.md
+          git diff --cached --quiet || git commit -m "Weekly city list check"
+          git push
